@@ -198,6 +198,12 @@
         const img = document.createElement("img");
         img.src = item.src;
         img.alt = item.caption;
+        img.onerror = () => {
+          if (!img.dataset.fb && item.src.includes("/")) {
+            img.dataset.fb = "1";
+            img.src = item.src.split("/").pop();
+          }
+        };
         imgBox.appendChild(img);
       } else {
         imgBox.innerHTML = `
@@ -244,6 +250,12 @@
       const img = document.createElement("img");
       img.src = item.src;
       img.alt = item.caption;
+      img.onerror = () => {
+        if (!img.dataset.fb && item.src.includes("/")) {
+          img.dataset.fb = "1";
+          img.src = item.src.split("/").pop();
+        }
+      };
       lightboxPhotoFrame.appendChild(img);
     } else {
       lightboxPhotoFrame.innerHTML = `
