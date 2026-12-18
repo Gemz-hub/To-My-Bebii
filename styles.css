@@ -161,6 +161,7 @@ body.state-sealed .table-surface {
   max-width: 1320px;
   margin: 0 auto;
   padding: 16px 24px 40px;
+  overflow-x: hidden;
 }
 
 /* =========================================================
@@ -623,8 +624,8 @@ body.state-sealed .table-surface {
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: 220px minmax(0, 640px) 220px;
-  gap: 28px;
+  grid-template-columns: minmax(170px, 210px) minmax(0, 620px) minmax(170px, 210px);
+  gap: clamp(16px, 2vw, 28px);
   align-items: start;
   justify-content: center;
   margin-top: 12px;
@@ -1200,7 +1201,7 @@ body.state-sealed .table-surface {
 .bottom-dock {
   position: fixed;
   left: 50%;
-  bottom: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 30;
   width: min(94vw, 760px);
@@ -1212,8 +1213,19 @@ body.state-sealed .table-surface {
   background: rgba(84, 30, 44, 0.9);
   border: 1px solid rgba(255, 224, 232, 0.35);
   border-radius: 999px;
+  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   box-shadow: 0 14px 36px rgba(76, 29, 41, 0.34);
+}
+
+button,
+.bloom-spread,
+.envelope-card,
+.polaroid-card,
+.peony-petal-btn,
+.dock-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .vinyl-player {
@@ -1367,6 +1379,23 @@ body.state-sealed .table-surface {
 
   .polaroid-cluster--right {
     order: 3;
+  }
+}
+
+/* iPad A16 11th Gen Portrait & Landscape tuning */
+@media (min-width: 740px) and (max-width: 1200px) {
+  .bloom-spread {
+    width: min(90vw, 700px);
+    height: min(64dvh, 460px);
+  }
+
+  .envelope-card {
+    width: min(82vw, 460px);
+    height: min(54vw, 305px);
+  }
+
+  .peony-keepsake {
+    max-width: 760px;
   }
 }
 
