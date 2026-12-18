@@ -34,13 +34,13 @@ window.LETTER_CONFIG = {
     date: "December 25, 2026",
     salutation: "To my bebii,",
     paragraphs: [
-      "Happy 3rd Christmas to us. Sitting down to write this, I realized we are almost three years into this life together—and somehow, every single season with you still feels like the best gift I have ever been given.",
+      "Happy 3rd Christmas to us bebiii. I realized we are almost three years into this life together—and somehow, every single season with you still feels like the best gift I have ever been given.",
       "I wanted this Christmas to be about one thing above everything else: thanking you. Thank you for every quiet kindness, every patient moment, every time you showed up for me even when things were heavy, and for the way you make ordinary days feel warm just by being in them.",
       "Thank you for all the love you have given me so freely—for your softness, your laughter, your care, and the steady way you hold us together. Looking back at our first Christmas, our second, and now our third, I am endlessly grateful for how much we have grown side by side.",
       "Here is to almost three years of memories, and to every Christmas still waiting for us. I love you more than words on paper could ever carry. Merrry Christmas My Love."
     ],
     closing: "Forever grateful for you,",
-    signature: "Your Boyfriend"
+    signature: "Your Beloved Darling"
   },
 
   // Scattered Polaroids (6 keepsake slots ready for your photos)

@@ -8,7 +8,6 @@
   const tableStage = document.getElementById("table-stage");
   const envelopeCard = document.getElementById("envelope-card");
   const waxSealBtn = document.getElementById("wax-seal");
-  const resealBtn = document.getElementById("reseal-btn");
 
   const clusterLeft = document.getElementById("polaroid-cluster-left");
   const clusterRight = document.getElementById("polaroid-cluster-right");
@@ -34,8 +33,6 @@
   const musicVolume = document.getElementById("music-volume");
   const vinylDisc = document.getElementById("vinyl-disc");
   const customAudio = document.getElementById("custom-audio");
-  const snowToggle = document.getElementById("snow-toggle");
-  const photoUploadInput = document.getElementById("photo-upload-input");
 
   // Runtime state
   let polaroidsData = (cfg.polaroids || []).map((p) => ({ ...p }));
@@ -44,6 +41,8 @@
   let isIntroParted = false;
   let isOpened = false;
   let snowEnabled = true;
+  let writingTimer = null;
+  let isWriting = false;
 
   // ---------------------------------------------------------
   // 1. HYDRATE CONTENT FROM CONFIG
@@ -141,27 +140,11 @@
       envelopeStage.hidden = true;
       document.body.className = "state-opened";
       tableStage.hidden = false;
-      resealBtn.hidden = false;
       requestAnimationFrame(() => {
         tableStage.classList.add("is-visible");
+        startWritingAnimation();
       });
     }, 1150);
-  }
-
-  function resealEnvelope() {
-    if (!isOpened) return;
-    isOpened = false;
-    tableStage.classList.remove("is-visible");
-    resealBtn.hidden = true;
-
-    setTimeout(() => {
-      tableStage.hidden = true;
-      document.body.className = "state-sealed";
-      window.scrollTo({ top: 0, behavior: "instant" });
-      envelopeStage.hidden = false;
-      envelopeStage.classList.remove("is-leaving");
-      envelopeCard.classList.remove("is-opening");
-    }, 450);
   }
 
   waxSealBtn.addEventListener("click", (e) => {
@@ -176,7 +159,110 @@
       openEnvelope();
     }
   });
-  resealBtn.addEventListener("click", resealEnvelope);
+
+  // ---------------------------------------------------------
+  // 2B. LETTER INK-WRITING ANIMATION
+  // ---------------------------------------------------------
+  function stopWritingAnimation() {
+    if (writingTimer) {
+      clearTimeout(writingTimer);
+      writingTimer = null;
+    }
+    isWriting = false;
+    document.querySelectorAll(".ink-caret").forEach((el) => el.remove());
+  }
+
+  function showFullLetterImmediately() {
+    stopWritingAnimation();
+    const salutationEl = document.getElementById("letter-salutation");
+    const bodyEl = document.getElementById("letter-body");
+    const footerEl = document.querySelector(".letter-footer");
+
+    if (salutationEl && cfg.letter) {
+      salutationEl.textContent = cfg.letter.salutation || "";
+    }
+    if (bodyEl && cfg.letter && Array.isArray(cfg.letter.paragraphs)) {
+      bodyEl.innerHTML = "";
+      cfg.letter.paragraphs.forEach((text) => {
+        const p = document.createElement("p");
+        p.textContent = text;
+        bodyEl.appendChild(p);
+      });
+    }
+    if (footerEl) footerEl.classList.add("is-revealed");
+  }
+
+  function startWritingAnimation() {
+    stopWritingAnimation();
+    const salutationEl = document.getElementById("letter-salutation");
+    const bodyEl = document.getElementById("letter-body");
+    const footerEl = document.querySelector(".letter-footer");
+    if (!salutationEl || !bodyEl || !cfg.letter) return;
+
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) {
+      showFullLetterImmediately();
+      return;
+    }
+
+    isWriting = true;
+    if (footerEl) footerEl.classList.remove("is-revealed");
+
+    const queue = [{ el: salutationEl, text: cfg.letter.salutation || "" }];
+    salutationEl.textContent = "";
+    bodyEl.innerHTML = "";
+
+    (cfg.letter.paragraphs || []).forEach((text) => {
+      const p = document.createElement("p");
+      bodyEl.appendChild(p);
+      queue.push({ el: p, text });
+    });
+
+    const caret = document.createElement("span");
+    caret.className = "ink-caret";
+    caret.setAttribute("aria-hidden", "true");
+
+    let itemIdx = 0;
+    let charIdx = 0;
+
+    function typeNext() {
+      if (!isWriting) return;
+      if (itemIdx >= queue.length) {
+        caret.remove();
+        isWriting = false;
+        if (footerEl) footerEl.classList.add("is-revealed");
+        return;
+      }
+
+      const current = queue[itemIdx];
+      if (charIdx <= current.text.length) {
+        current.el.textContent = current.text.slice(0, charIdx);
+        current.el.appendChild(caret);
+        const ch = current.text.charAt(charIdx - 1);
+        charIdx += 1;
+
+        let delay = itemIdx === 0 ? 45 : 18;
+        if (ch === "," || ch === "—") delay = 110;
+        else if (ch === "." || ch === "!" || ch === "?") delay = 210;
+
+        writingTimer = setTimeout(typeNext, delay);
+      } else {
+        current.el.textContent = current.text;
+        itemIdx += 1;
+        charIdx = 0;
+        writingTimer = setTimeout(typeNext, 240);
+      }
+    }
+
+    writingTimer = setTimeout(typeNext, 350);
+  }
+
+  const letterPaperEl = document.querySelector(".letter-paper");
+  if (letterPaperEl) {
+    letterPaperEl.addEventListener("click", () => {
+      if (isWriting) showFullLetterImmediately();
+    });
+  }
 
   // ---------------------------------------------------------
   // 3. POLAROID PRINTS & 3D FLIP LIGHTBOX
@@ -307,29 +393,6 @@
     });
   }
 
-  // Live Local Photo Previewer (fills next empty slots first)
-  photoUploadInput.addEventListener("change", (e) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-
-    let fileIdx = 0;
-    // First pass: fill empty Polaroid slots in order
-    for (let i = 0; i < polaroidsData.length && fileIdx < files.length; i += 1) {
-      if (!polaroidsData[i].src) {
-        polaroidsData[i].src = URL.createObjectURL(files[fileIdx]);
-        fileIdx += 1;
-      }
-    }
-    // Second pass: if all slots were already full, replace from slot 0
-    for (let i = 0; i < polaroidsData.length && fileIdx < files.length; i += 1) {
-      polaroidsData[i].src = URL.createObjectURL(files[fileIdx]);
-      fileIdx += 1;
-    }
-
-    renderPolaroids();
-    e.target.value = "";
-  });
-
   // ---------------------------------------------------------
   // 4. PINK PEONY KEEPSAKE: "THREE YEARS, PETAL BY PETAL"
   // ---------------------------------------------------------
@@ -358,10 +421,15 @@
         btn.classList.add("is-active", "is-opened");
         openedPetals.add(idx);
 
-        petalNoteTag.textContent = petal.label;
-        petalNoteTitle.textContent = petal.title;
-        petalNoteBody.textContent = petal.message;
-        petalCounter.textContent = `${openedPetals.size} of ${total} petals opened`;
+        const noteCard = document.getElementById("petal-note-card");
+        if (noteCard) noteCard.classList.add("is-updating");
+        setTimeout(() => {
+          petalNoteTag.textContent = petal.label;
+          petalNoteTitle.textContent = petal.title;
+          petalNoteBody.textContent = petal.message;
+          petalCounter.textContent = `${openedPetals.size} of ${total} petals opened`;
+          if (noteCard) noteCard.classList.remove("is-updating");
+        }, 140);
       });
 
       peonyBlossom.insertBefore(btn, peonyBlossom.firstChild);
@@ -562,7 +630,7 @@
   }
 
   // ---------------------------------------------------------
-  // 6. AMBIENT SNOWFALL & GOLDEN CANDLELIGHT DUST
+  // 6. AMBIENT SNOWFALL, PEONY PETALS & GOLDEN DUST
   // ---------------------------------------------------------
   const canvas = document.getElementById("ambient-canvas");
   const ctx = canvas.getContext("2d");
@@ -574,47 +642,61 @@
   }
 
   function createParticles() {
-    const count = Math.min(70, Math.floor(window.innerWidth / 22));
-    particles = Array.from({ length: count }, () => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      r: Math.random() * 2.2 + 0.8,
-      speedY: Math.random() * 0.55 + 0.25,
-      drift: (Math.random() - 0.5) * 0.35,
-      isGold: Math.random() > 0.72,
-      alpha: Math.random() * 0.45 + 0.25
-    }));
+    const count = Math.min(72, Math.floor(window.innerWidth / 20));
+    particles = Array.from({ length: count }, (_, idx) => {
+      const isPetal = idx % 5 === 0;
+      return {
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: isPetal ? Math.random() * 3.5 + 4 : Math.random() * 2.1 + 0.8,
+        speedY: isPetal ? Math.random() * 0.45 + 0.3 : Math.random() * 0.5 + 0.22,
+        drift: (Math.random() - 0.5) * 0.38,
+        swayOffset: Math.random() * Math.PI * 2,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.018,
+        isPetal,
+        isGold: !isPetal && Math.random() > 0.72,
+        alpha: isPetal ? Math.random() * 0.35 + 0.32 : Math.random() * 0.45 + 0.25
+      };
+    });
   }
 
-  function tickParticles() {
+  function tickParticles(time = 0) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (snowEnabled) {
       particles.forEach((p) => {
         p.y += p.speedY;
-        p.x += p.drift;
-        if (p.y > canvas.height + 6) {
-          p.y = -6;
+        p.x += p.drift + Math.sin(time * 0.0012 + p.swayOffset) * 0.22;
+        p.rot += p.rotSpeed;
+
+        if (p.y > canvas.height + 12) {
+          p.y = -12;
           p.x = Math.random() * canvas.width;
         }
-        if (p.x > canvas.width + 6) p.x = -6;
-        if (p.x < -6) p.x = canvas.width + 6;
+        if (p.x > canvas.width + 12) p.x = -12;
+        if (p.x < -12) p.x = canvas.width + 12;
 
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.isGold
-          ? `rgba(244, 206, 132, ${p.alpha})`
-          : `rgba(255, 245, 247, ${p.alpha})`;
-        ctx.fill();
+        if (p.isPetal) {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.r, p.r * 0.62, 0, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(244, 174, 192, ${p.alpha})`;
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.isGold
+            ? `rgba(244, 206, 132, ${p.alpha})`
+            : `rgba(255, 245, 247, ${p.alpha})`;
+          ctx.fill();
+        }
       });
     }
     requestAnimationFrame(tickParticles);
   }
-
-  snowToggle.addEventListener("click", () => {
-    snowEnabled = !snowEnabled;
-    snowToggle.classList.toggle("is-active", snowEnabled);
-    snowToggle.setAttribute("aria-pressed", String(snowEnabled));
-  });
 
   window.addEventListener("resize", () => {
     resizeCanvas();
